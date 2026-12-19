@@ -9,6 +9,7 @@ import { CourseProvider } from "jim-learn/kit"
 import { Toaster, TooltipProvider } from "jim-learn/kit/ui"
 import { course } from "./course"
 import { App } from "./App"
+import "./lazycat-sync" // Lazycat port: mirror progress onto the box (no-op off it)
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

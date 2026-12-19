@@ -1,0 +1,33 @@
+# syntax=docker/dockerfile:1
+# Lazycat port image: static site + per-account progress sync server.
+# Registry is an ARG so GitHub runners use Docker Hub directly; override
+# --build-arg REGISTRY=docker.1ms.run locally if a mirror is faster.
+ARG REGISTRY=docker.io
+
+# --- Stage 1: build the static site ---
+FROM ${REGISTRY}/library/node:24-alpine AS frontend
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY tsconfig.json vite.config.ts index.html components.json design-guard.config.json ./
+COPY public ./public
+COPY src ./src
+COPY scripts ./scripts
+RUN npm run build
+
+# --- Stage 2: build the sync server ---
+FROM ${REGISTRY}/library/golang:1.26-alpine AS backend
+WORKDIR /app
+COPY server/go.mod server/main.go ./
+RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o /ohmwork-server .
+
+# --- Stage 3: runtime ---
+FROM ${REGISTRY}/library/alpine:3.21
+RUN mkdir -p /data
+COPY --from=frontend /app/dist /srv/dist
+COPY --from=backend /ohmwork-server /usr/local/bin/ohmwork-server
+ENV PORT=80 \
+    STATIC_DIR=/srv/dist \
+    DATA_DIR=/data
+EXPOSE 80
+CMD ["ohmwork-server"]
